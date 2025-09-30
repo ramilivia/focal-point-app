@@ -1,0 +1,17 @@
+{
+  "name": "vanilla-hygraph-app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "PORT=4567 http-server -c-1 ./pages ./public",
+    "ssl": "PORT=4567 http-server -S -C ./192.168.0.13.pem -K ./192.168.0.13-key.pem -c-1 ./pages ./public"
+  },
+  "dependencies": {
+    "http-server": "^14.1.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

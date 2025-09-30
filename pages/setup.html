@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Setup</title>
+</head>
+
+<body>
+  <button id="install">Complete installation</button>
+  <script type="module">
+    import "https://unpkg.com/@graphcms/zoid@9.0.64-alpha.1/lib/zoid.min.js";
+    import "https://unpkg.com/@hygraph/app-sdk";
+
+    // Get the button element
+    const button = document.getElementById("install");
+
+    const sdk = window["@hygraph/app-sdk"];
+
+    sdk
+      .init({
+        onProps: (props) => {
+          if (props.installation.status === "COMPLETED") {
+            button.disabled = true;
+            button.textContent = "Installation done";
+          }
+        },
+      })
+      .then((initialState) => {
+        const { status, props } = initialState;
+
+        button.addEventListener("click", () => {
+          button.disabled = true;
+
+
+          props.updateInstallation({
+            status: "COMPLETED",
+            config: {},
+          }).finally(() => {
+            button.disabled = false;
+          });
+        });
+
+      });
+  </script>
+</body>
+
+</html>

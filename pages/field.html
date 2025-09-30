@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Custom Field</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body style="min-height: 350px; height: 350px;">
+  <div class="container">
+    <button id="expand">Expand</button>
+    <div class="focal-point">
+      <div class="controls">
+        <div class="picker">
+          <img id="originalImage" draggable="false"
+            src="https://via.placeholder.com/900x675?text=This+is+a+placeholder+image"
+            ondragstart="return false;" />
+          <div class="dot"></div>
+        </div>
+      </div>
+      <div class="previews">
+        <div class="collage aspect-square">
+          <!--
+          inline JS isn't what we want, BUT onload seems
+          to be the most dependable solution to know
+          when we can run a script which is depending
+          on a specific image.
+          -->
+          <div class="preview-2-1">
+            <img id="preview-2-1" draggable="false"
+              src="https://via.placeholder.com/900x675?text=This+is+a+placeholder+image" />
+          </div>
+          <div class="preview-1-2">
+            <img id="preview-1-2" draggable="false"
+              src="https://via.placeholder.com/900x675?text=This+is+a+placeholder+image" />
+          </div>
+          <div class="preview-1-1">
+            <img id="preview-1-1" draggable="false"
+              src="https://via.placeholder.com/900x675?text=This+is+a+placeholder+image" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="coords">-</div>
+
+
+  <script type="module">
+    import "https://unpkg.com/@graphcms/zoid@9.0.64-alpha.1/lib/zoid.min.js";
+    import "https://unpkg.com/@hygraph/app-sdk";
+
+
+
+    const sdk = window["@hygraph/app-sdk"];
+
+    const input = document.getElementById("custom_field");
+    const value = document.getElementById("value");
+
+
+    const originalImage = document.getElementById("originalImage");
+    const preview_1_1 = document.getElementById("preview-1-1");
+    const preview_1_2 = document.getElementById("preview-1-2");
+    const preview_2_1 = document.getElementById("preview-2-1");
+    const coords = document.getElementById("coords");
+    const expandButton = document.getElementById("expand");
+    let isExpanded = false;
+
+    function updateExpandButton() {
+      expandButton.innerText = isExpanded ? "Collapse" : "Expand";
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      try {
+        sdk.init({
+          onProps: function (props) {
+            const { isExpanded: isSdkExpanded, value } = props;
+
+            if (value) {
+              coords.innerText = `X: ${value.x}, Y: ${value.y}`;
+            }
+
+            if (isSdkExpanded !== isExpanded) {
+              isExpanded = isSdkExpanded;
+              updateExpandButton();
+            }
+          },
+        }).then((initialState) => {
+          const { status, props } = initialState;
+          if (status === "ok") {
+            const {
+              value,
+              onChange,
+              form,
+              model,
+              field,
+              locale,
+              expand,
+              isTableCell,
+              isReadOnly,
+            } = props;
+
+            if (isTableCell) {
+              document.body.classList.add("isTableCell");
+              return;
+            }
+            console.log("LOCALE", locale);
+            if (model.apiId !== "Asset") {
+              throw new Error(
+                "The Focal Point UI extension is meant to be used only on the Asset model",
+              );
+            }
+
+            if (field.isLocalized === false) {
+              throw new Error("Focal Point field must be localized");
+            }
+            form.getState().then((state) => {
+              console.log("FORM STATE:", state);
+            });
+            expandButton.addEventListener("click", () => {
+              expand(!isExpanded);
+              if (!isExpanded) {
+                document.body.classList.add("fullScreen");
+              } else {
+                document.body.classList.remove("fullScreen");
+              }
+            });
+            console.log("FIELD NAME:", `localizations.${locale}.__hygraphInternal_file`)
+            console.log("FORM:", form)
+            form.subscribeToFieldState(
+              `localizations.${locale}.__hygraphInternal_file`,
+              ({ value }) => {
+                console.log("TEST");
+                console.log({ value });
+                
+                // Check if URL is blob or undefined
+                if (!value || !value.url || value.url.startsWith('blob:')) {
+                  // Show message to user
+                  const messageDiv = document.createElement('div');
+                  messageDiv.style.cssText = `
+                    position: absolute;
+                    top: 20%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: #e3f2fd;
+                    color: #1976d2;
+                    padding: 15px;
+                    border-radius: 8px;
+                    font-family: "Arial", "Helvetica", sans-serif;
+                    font-size: 14px;
+                    text-align: center;
+                    z-index: 1000;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                    max-width: 250px;
+                    border: 1px solid #bbdefb;
+                  `;
+                  
+                  // Make sure the body has relative positioning for absolute centering
+                  document.body.style.position = 'relative';
+                  messageDiv.innerHTML = `
+                    <strong>Please save the image to setup the focal point</strong>
+                  `;
+                  
+                  // Remove any existing message
+                  const existingMessage = document.querySelector('.blob-message');
+                  if (existingMessage) {
+                    existingMessage.remove();
+                  }
+                  
+                  messageDiv.className = 'blob-message';
+                  document.body.appendChild(messageDiv);
+                  
+                  // Hide images and components
+                  [originalImage, preview_1_1, preview_1_2, preview_2_1].forEach(
+                    (img) => {
+                      img.style.display = 'none';
+                    },
+                  );
+                  
+                  // Hide focal point dot
+                  const dot = document.querySelector('.focal-point .dot');
+                  if (dot) {
+                    dot.style.display = 'none';
+                  }
+                  
+                  // Hide expand button
+                  const expandButton = document.getElementById('expand');
+                  if (expandButton) {
+                    expandButton.style.display = 'none';
+                  }
+                  
+                  // Hide coords display
+                  const coords = document.getElementById('coords');
+                  if (coords) {
+                    coords.style.display = 'none';
+                  }
+                  
+                  // Reduce body height to half
+                  document.documentElement.classList.add('reduced-height');
+                  document.body.classList.add('reduced-height');
+                  
+                  return;
+                }
+                
+                // Check if image fails to load
+                const testImg = new Image();
+                testImg.onerror = () => {
+                  // Show message to user
+                  const messageDiv = document.createElement('div');
+                  messageDiv.style.cssText = `
+                    position: absolute;
+                    top: 15%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: #e3f2fd;
+                    color: #1976d2;
+                    padding: 15px;
+                    border-radius: 8px;
+                    font-family: "Arial", "Helvetica", sans-serif;
+                    font-size: 14px;
+                    text-align: center;
+                    z-index: 1000;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                    max-width: 250px;
+                    border: 1px solid #bbdefb;
+                  `;
+                  
+                  // Make sure the body has relative positioning for absolute centering
+                  document.body.style.position = 'relative';
+                  messageDiv.innerHTML = `
+                    <strong>Please save the image to setup the focal point</strong>
+                  `;
+                  
+                  // Remove any existing message
+                  const existingMessage = document.querySelector('.blob-message');
+                  if (existingMessage) {
+                    existingMessage.remove();
+                  }
+                  
+                  messageDiv.className = 'blob-message';
+                  document.body.appendChild(messageDiv);
+                  
+                  // Hide images and components
+                  [originalImage, preview_1_1, preview_1_2, preview_2_1].forEach(
+                    (img) => {
+                      img.style.display = 'none';
+                    },
+                  );
+                  
+                  // Hide focal point dot
+                  const dot = document.querySelector('.focal-point .dot');
+                  if (dot) {
+                    dot.style.display = 'none';
+                  }
+                  
+                  // Hide expand button
+                  const expandButton = document.getElementById('expand');
+                  if (expandButton) {
+                    expandButton.style.display = 'none';
+                  }
+                  
+                  // Hide coords display
+                  const coords = document.getElementById('coords');
+                  if (coords) {
+                    coords.style.display = 'none';
+                  }
+                  
+                  // Reduce body height to half
+                  document.documentElement.classList.add('reduced-height');
+                  document.body.classList.add('reduced-height');
+                  
+                  return;
+                };
+                testImg.src = value.url;
+                
+                // Remove message if it exists
+                const existingMessage = document.querySelector('.blob-message');
+                if (existingMessage) {
+                  existingMessage.remove();
+                }
+                
+                // Show images and components
+                [originalImage, preview_1_1, preview_1_2, preview_2_1].forEach(
+                  (img) => {
+                    img.style.display = 'block';
+                  },
+                );
+                
+                // Show focal point dot
+                const dot = document.querySelector('.focal-point .dot');
+                if (dot) {
+                  dot.style.display = 'block';
+                }
+                
+                // Show expand button
+                const expandButton = document.getElementById('expand');
+                if (expandButton) {
+                  expandButton.style.display = 'block';
+                }
+                
+                // Show coords display
+                const coords = document.getElementById('coords');
+                if (coords) {
+                  coords.style.display = 'flex';
+                }
+                
+                // Restore original body height
+                document.documentElement.classList.remove('reduced-height');
+                document.body.classList.remove('reduced-height');
+                
+                const currentUrl = value.url;
+                console.log("CURRENT URL:", currentUrl);
+
+                [originalImage, preview_1_1, preview_1_2, preview_2_1].forEach(
+                  (img) => {
+                    if (img.getAttribute("src") !== currentUrl) {
+                      img.setAttribute("src", currentUrl);
+                    }
+                  },
+                );
+              },
+              { value: true },
+            );
+
+            makeFocalPoint(value || undefined, onChange, isReadOnly);
+          }
+        });
+      } catch (error) {
+        console.error(error);
+      }
+    });
+
+
+
+    // focal point logic
+    function inPercent(value, total) {
+      return (value / total) * 100;
+    }
+
+    function inNumber(percent, total) {
+      if (percent > 100) {
+        throw Error("Invalid number, percent can't be more than 100");
+      }
+      return (percent / 100) * total;
+    }
+
+    /**
+     * if any of the conditions are true, the position
+     * is outside the containment. As we want to know
+     * if the position is inside the container we
+     * reverse the result of the set of conditions.
+     */
+    const insideContainment = (x, y, containment) => {
+      return !(
+        x < containment.x ||
+        x > containment.x + containment.width ||
+        y < containment.y ||
+        y > containment.y + containment.height
+      );
+    };
+
+    function makeFocalPoint(
+      initialPos = { x: 50, y: 50 },
+      onChange = function () {
+        return undefined;
+      },
+      isReadOnly = false,
+    ) {
+      const originalImage = document.getElementById("originalImage");
+      const coords = document.getElementById("coords");
+      const dot = document.querySelector(".focal-point .dot");
+      const previews = document.querySelectorAll("[class*='preview-'] img");
+      let pos = initialPos;
+      let isDown = false;
+
+      const getImgRect = () => originalImage.getBoundingClientRect();
+
+      const updatePosition = (e) => {
+        const { x: imgX, y: imgY, height, width } = getImgRect();
+        const x = Math.round(inPercent(e.clientX - imgX, width));
+        const y = Math.round(inPercent(e.clientY - imgY, height));
+
+        if (x <= 0) {
+          pos.x = 0;
+        } else if (x >= 100) {
+          pos.x = 100;
+        } else {
+          pos.x = x;
+        }
+
+        if (y <= 0) {
+          pos.y = 0;
+        } else if (y >= 100) {
+          pos.y = 100;
+        } else {
+          pos.y = y;
+        }
+      };
+
+      const updateDot = () => {
+        const { width, height } = getImgRect();
+        dot.style.left = inNumber(pos.x, width) - dot.offsetWidth / 2 + "px";
+        dot.style.top = inNumber(pos.y, height) - dot.offsetHeight / 2 + "px";
+      };
+
+      const updateCoords = () => {
+        coords.innerText = `X: ${pos.x}, Y: ${pos.y}`;
+      };
+
+      const updatePreviews = () => {
+        previews.forEach((preview) => {
+          preview.style.objectPosition = `${pos.x}% ${pos.y}%`;
+        });
+      };
+
+      const insideImage = (e) => {
+        return insideContainment(e.clientX, e.clientY, getImgRect());
+      };
+
+      const handleImageDown = (e) => {
+        if (!insideImage(e)) {
+          return;
+        }
+
+        isDown = true;
+        updatePosition(e);
+        updateDot();
+        updatePreviews();
+      };
+
+      const handleImageUp = () => {
+        isDown = false;
+        onChange(pos);
+      };
+
+      const handleDotMove = (e) => {
+        if (!isDown) {
+          return;
+        }
+
+        updatePosition(e);
+        updateDot();
+        updatePreviews();
+        updateCoords();
+      };
+
+      const handleWindowResize = () => {
+        updateDot();
+        updatePreviews();
+      };
+
+      const init = () => {
+        window.addEventListener("resize", handleWindowResize);
+
+        if (!isReadOnly) {
+          const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+              if (mutation.type === "attributes") {
+                originalImage.addEventListener(
+                  "load",
+                  () => {
+                    updateDot();
+                    updatePreviews();
+                  },
+                  { once: true },
+                );
+              }
+            });
+          });
+          observer.observe(originalImage, { attributeFilter: ["src"] });
+
+          document.addEventListener("mousedown", handleImageDown, true);
+          document.addEventListener("mouseup", handleImageUp, true);
+          document.addEventListener("mousemove", handleDotMove, true);
+        }
+
+        updateDot();
+        updatePreviews();
+      };
+
+      init();
+    };
+
+  </script>
+</body>
+
+</html>
